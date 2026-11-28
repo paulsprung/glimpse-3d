@@ -1,0 +1,17 @@
+# Base go2rtc config. Printer streams are managed by the web UI
+# (app/server.py) and registered through the go2rtc API.
+api:
+  listen: "127.0.0.1:1984"   # local only – outside access goes through nginx (login)
+  origin: "*"
+
+rtsp:
+  listen: ""                 # built-in RTSP server not needed
+
+webrtc:
+  listen: ":8555"
+  candidates:
+    - stun:8555
+    # Optional: fixed address for remote access, e.g. a Tailscale IP
+    # - 100.x.y.z:8555
+
+streams: {}

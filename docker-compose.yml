@@ -1,0 +1,44 @@
+# Glimpse 3D – all your 3D printer cameras in one web UI
+# Start: bash install.sh   (or: cp .env.example .env && docker compose up -d)
+name: glimpse-3d
+
+services:
+  # Pulls the camera streams from the printers and serves them to the browser
+  go2rtc:
+    image: alexxit/go2rtc:latest
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./go2rtc:/config
+
+  # Backend: printer management + admin login file
+  app:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    network_mode: host
+    command: ["python", "-u", "/app/server.py"]
+    environment:
+      APP_PORT: ${APP_PORT:-8081}
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - ./app:/app:ro
+      - ./data:/data
+      - auth:/auth
+
+  # Web UI with login, proxies to go2rtc and the backend
+  web:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    network_mode: host
+    depends_on: [app, go2rtc]
+    environment:
+      WEB_PORT: ${WEB_PORT:-8080}
+      APP_PORT: ${APP_PORT:-8081}
+    volumes:
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./web:/usr/share/nginx/html/ui:ro
+      - auth:/auth:ro
+
+volumes:
+  auth:
