@@ -7,7 +7,7 @@ STEP_TOTAL=4
 # shellcheck source=scripts/ui.sh
 source scripts/ui.sh
 
-banner "Glimpse 3D · Installer" "All your 3D printer cameras in one place"
+banner "Glimpse 3D Installer" "All your 3D printer cameras in one place"
 
 # ------------------------------------------------------------------ 1
 step "Checking system"

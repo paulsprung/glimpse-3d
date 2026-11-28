@@ -30,11 +30,11 @@ step() {
   echo "  ${C_BLUE}${C_BOLD}[${STEP_NO}/${STEP_TOTAL}]${C_RESET} ${C_BOLD}$1${C_RESET}"
 }
 
-ok()   { echo "      ${C_GREEN}✔${C_RESET} $1"; }
+ok()   { echo "      ${C_GREEN}✓${C_RESET} $1"; }
 info() { echo "      ${C_GRAY}•${C_RESET} $1"; }
 warn() { echo "      ${C_YELLOW}!${C_RESET} $1"; }
 fail() {
-  echo "      ${C_RED}✖ $1${C_RESET}"
+  echo "      ${C_RED}✗ $1${C_RESET}"
   echo
   echo "  ${C_GRAY}Full log: ${UI_LOG}${C_RESET}"
   echo "  ${C_GRAY}Last lines:${C_RESET}"
@@ -63,20 +63,27 @@ run() {
 }
 
 # ask VAR "question" "default"
+# Uses readline (-e) when interactive: it prints the newline after Enter itself,
+# which some consoles (e.g. the Proxmox LXC console) otherwise swallow.
+_read_line() {
+  local __v="$1" __p="$2" __a=""
+  if [[ -t 0 ]]; then IFS= read -erp "$__p" __a || true
+  else printf "%s" "$__p"; IFS= read -r __a || true; fi
+  printf -v "$__v" '%s' "$__a"
+}
+
 ask() {
   local __var="$1" prompt="$2" def="${3:-}" ans
-  if [[ -n "$def" ]]; then
-    read -rp "      ${C_BOLD}?${C_RESET} ${prompt} ${C_GRAY}[${def}]${C_RESET}: " ans
-  else
-    read -rp "      ${C_BOLD}?${C_RESET} ${prompt}: " ans
-  fi
+  if [[ -n "$def" ]]; then _read_line ans "      ? ${prompt} [${def}]: "
+  else _read_line ans "      ? ${prompt}: "; fi
   printf -v "$__var" '%s' "${ans:-$def}"
 }
 
 # ask_secret VAR "question"
 ask_secret() {
   local __var="$1" prompt="$2" ans
-  read -rsp "      ${C_BOLD}?${C_RESET} ${prompt}: " ans; echo
+  printf "      %s?%s %s: " "$C_BOLD" "$C_RESET" "$prompt"
+  IFS= read -rs ans || true; echo
   printf -v "$__var" '%s' "$ans"
 }
 
@@ -84,7 +91,7 @@ ask_secret() {
 confirm() {
   local prompt="$1" def="${2:-Y}" ans hint="[Y/n]"
   if [[ "$def" == "N" ]]; then hint="[y/N]"; fi
-  read -rp "      ${C_BOLD}?${C_RESET} ${prompt} ${C_GRAY}${hint}${C_RESET} " ans
+  _read_line ans "      ? ${prompt} ${hint} "
   ans="${ans:-$def}"
   [[ "$ans" =~ ^[Yy] ]]
 }

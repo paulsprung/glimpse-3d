@@ -7,7 +7,7 @@ STEP_TOTAL=3
 # shellcheck source=scripts/ui.sh
 source scripts/ui.sh
 
-banner "Glimpse 3D · Update" "Printers and settings are kept"
+banner "Glimpse 3D Update" "Printers and settings are kept"
 
 [[ -f .env ]] || fail "No .env found – run: bash install.sh"
 # shellcheck disable=SC1091

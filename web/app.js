@@ -24,6 +24,32 @@ async function api(method, path, body) {
 }
 
 const playerUrl = (id) => '/stream.html?src=' + encodeURIComponent(id) + '&media=video';
+const soloUrl = (id) => '?cam=' + encodeURIComponent(id);
+const soloId = new URLSearchParams(location.search).get('cam');
+
+// ------------------------------------------------------------ fit to screen
+// Pick the column count that gives the biggest tiles while every camera
+// still fits on screen (like a video call). Narrow screens: one column.
+const GAP = 16;
+const BAR = 52;      // card header + borders
+const MIN_W = 320;
+
+function layout() {
+  const n = printers.length;
+  const W = grid.clientWidth - parseFloat(getComputedStyle(grid).paddingLeft) - parseFloat(getComputedStyle(grid).paddingRight);
+  const H = window.innerHeight - grid.getBoundingClientRect().top - GAP;
+  if (!n || W < 2 * MIN_W) { grid.style.gridTemplateColumns = ''; return; }
+  let best = { w: 0, cols: 1 };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const byWidth = (W - (cols - 1) * GAP) / cols;
+    const byHeight = ((H - (rows - 1) * GAP) / rows - BAR) * 16 / 9;
+    const w = Math.min(byWidth, byHeight);
+    if (w > best.w) best = { w, cols };
+  }
+  grid.style.gridTemplateColumns = best.w < MIN_W ? '' : 'repeat(' + best.cols + ', ' + Math.floor(best.w) + 'px)';
+}
+window.addEventListener('resize', layout);
 
 // ------------------------------------------------------------ cards
 function render() {
@@ -44,6 +70,16 @@ function render() {
   }
   keep.forEach((el) => el.remove());
   order.forEach((el, i) => { if (grid.children[i] !== el) grid.insertBefore(el, grid.children[i] || null); });
+  layout();
+}
+
+// Single camera on its own page (opened from a card in a new tab)
+function renderSolo() {
+  const p = printers.find((x) => x.id === soloId);
+  const frame = $('soloFrame');
+  document.title = p ? p.name + ' – Glimpse' : 'Glimpse';
+  if (p && !frame.src) frame.src = playerUrl(p.id);
+  $('soloName').textContent = p ? p.name : 'This printer was removed.';
 }
 
 function makeCard(p) {
@@ -51,7 +87,7 @@ function makeCard(p) {
   el.dataset.id = p.id;
   const frame = el.querySelector('iframe');
   frame.src = playerUrl(p.id);
-  el.querySelector('[data-a="open"]').href = playerUrl(p.id);
+  el.querySelector('[data-a="open"]').href = soloUrl(p.id);
   el.querySelector('[data-a="reload"]').onclick = () => { frame.src = playerUrl(p.id); };
   el.querySelector('[data-a="full"]').onclick = () => {
     const fn = frame.requestFullscreen || frame.webkitRequestFullscreen;
@@ -73,7 +109,7 @@ function updateCard(el, p) {
 async function refresh() {
   try {
     printers = await api('GET', 'printers');
-    render();
+    if (soloId) renderSolo(); else render();
   } catch (e) {
     console.warn(e);
   }
@@ -263,6 +299,7 @@ async function move(dir) {
 
 // ------------------------------------------------------------ start
 async function init() {
+  if (soloId) document.body.classList.add('is-solo');
   try {
     const list = await api('GET', 'types');
     types = Object.fromEntries(list.map((t) => [t.id, t]));
